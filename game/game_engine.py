@@ -1,4 +1,5 @@
 import pygame
+import os
 from .paddle import Paddle
 from .ball import Ball
 
@@ -10,40 +11,60 @@ class GameEngine:
         self.height = height
         self.paddle_width = 10
         self.paddle_height = 100
+        self.winning_score = winning_score
 
         self.player = Paddle(10, height // 2 - 50, self.paddle_width, self.paddle_height)
         self.ai = Paddle(width - 20, height // 2 - 50, self.paddle_width, self.paddle_height)
-        self.ball = Ball(width // 2, height // 2, 10, 10, width, height)
+        self.ball = Ball(width // 2, height // 2, 7, 7, width, height)
 
         self.player_score = 0
         self.ai_score = 0
         self.font = pygame.font.SysFont("Arial", 30)
-        self.winning_score = winning_score
+
+        # Initialize mixer and load sounds
+        pygame.mixer.init()
+        BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        self.sounds = {
+            "paddle_hit": pygame.mixer.Sound(os.path.join(BASE_DIR, "sounds", "tennis-ball-hit-386155.mp3")),
+            "wall_bounce": pygame.mixer.Sound(os.path.join(BASE_DIR, "sounds", "bouncing-ball-104033.mp3")),
+            "score": pygame.mixer.Sound(os.path.join(BASE_DIR, "sounds", "short-success-sound-glockenspiel-treasure-video-game-6346.mp3")),
+        }
 
     def handle_input(self):
         keys = pygame.key.get_pressed()
         if keys[pygame.K_w]:
-            self.player.move(-10, self.height)
+            self.player.move(-self.player.speed, self.height)
         if keys[pygame.K_s]:
-            self.player.move(10, self.height)
+            self.player.move(self.player.speed, self.height)
 
     def update(self):
-        # Move ball and handle collisions
-        self.ball.move(self.player, self.ai)
+        prev_vel_x = self.ball.velocity_x
+        prev_vel_y = self.ball.velocity_y
 
-        # Scoring
+        # Move ball and check collisions
+        self.ball.move(steps=2)
+        self.ball.check_collision(self.player, self.ai)
+
+        # Play collision sounds
+        if prev_vel_x != self.ball.velocity_x:
+            self.sounds["paddle_hit"].play()
+        if prev_vel_y != self.ball.velocity_y:
+            self.sounds["wall_bounce"].play()
+
+        # Score checking
         if self.ball.x <= 0:
             self.ai_score += 1
+            self.sounds["score"].play()
             self.ball.reset()
         elif self.ball.x >= self.width:
             self.player_score += 1
+            self.sounds["score"].play()
             self.ball.reset()
 
-        # AI paddle tracks ball
+        # AI paddle movement
         self.ai.auto_track(self.ball, self.height)
 
     def render(self, screen):
-        screen.fill((0, 0, 0))
         # Draw paddles and ball
         pygame.draw.rect(screen, WHITE, self.player.rect())
         pygame.draw.rect(screen, WHITE, self.ai.rect())
@@ -54,60 +75,20 @@ class GameEngine:
         player_text = self.font.render(str(self.player_score), True, WHITE)
         ai_text = self.font.render(str(self.ai_score), True, WHITE)
         screen.blit(player_text, (self.width//4, 20))
-        screen.blit(ai_text, (self.width * 3//4, 20))
+        screen.blit(ai_text, (self.width*3//4, 20))
 
-    def check_winner(self, screen):
-        """
-        Check if either player reached the winning score.
-        Display winner message and return True if game should pause for replay options.
-        """
-        winner_text = ""
+    def check_winner(self):
+        """Return winner text or None if no one yet."""
         if self.player_score >= self.winning_score:
-            winner_text = "Player Wins!"
+            return "Player Wins!"
         elif self.ai_score >= self.winning_score:
-            winner_text = "AI Wins!"
-        else:
-            return False  # No winner yet
-
-        # Display winner
-        screen.fill((0, 0, 0))
-        text_surface = self.font.render(winner_text, True, WHITE)
-        rect = text_surface.get_rect(center=(self.width // 2, self.height // 2 - 50))
-        screen.blit(text_surface, rect)
-
-        # Display replay options
-        options_text = self.font.render("Play Again? 3 / 5 / 7 or ESC to exit", True, WHITE)
-        rect2 = options_text.get_rect(center=(self.width // 2, self.height // 2 + 50))
-        screen.blit(options_text, rect2)
-        pygame.display.flip()
-        return True
-
-    def wait_for_replay_choice(self):
-        """
-        Wait for the user to press 3, 5, 7, or ESC.
-        Returns the new winning_score or None if exiting.
-        """
-        waiting = True
-        while waiting:
-            for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    return None
-                if event.type == pygame.KEYDOWN:
-                    if event.key == pygame.K_3:
-                        return 3
-                    elif event.key == pygame.K_5:
-                        return 5
-                    elif event.key == pygame.K_7:
-                        return 7
-                    elif event.key == pygame.K_ESCAPE:
-                        return None
+            return "AI Wins!"
+        return None
 
     def reset_game(self, winning_score=None):
-        """
-        Reset the ball, scores, and optionally update winning score.
-        """
-        self.ball.reset()
-        self.player_score = 0
-        self.ai_score = 0
+        """Reset scores and ball position for replay."""
         if winning_score:
             self.winning_score = winning_score
+        self.player_score = 0
+        self.ai_score = 0
+        self.ball.reset()
