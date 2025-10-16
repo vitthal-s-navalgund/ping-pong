@@ -23,7 +23,12 @@ while running:
 
     # Check for game over
     if engine.check_winner(screen):
-        running = False  # Exit game after showing message
+        # Wait for user input for replay
+        choice = engine.wait_for_replay_choice()
+        if choice:
+            engine.reset_game(winning_score=choice)
+        else:
+            running = False  # Exit if ESC pressed
 
     pygame.display.flip()
 

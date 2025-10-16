@@ -59,7 +59,7 @@ class GameEngine:
     def check_winner(self, screen):
         """
         Check if either player reached the winning score.
-        Display a winner message and return True if game should end.
+        Display winner message and return True if game should pause for replay options.
         """
         winner_text = ""
         if self.player_score >= self.winning_score:
@@ -72,10 +72,42 @@ class GameEngine:
         # Display winner
         screen.fill((0, 0, 0))
         text_surface = self.font.render(winner_text, True, WHITE)
-        rect = text_surface.get_rect(center=(self.width // 2, self.height // 2))
+        rect = text_surface.get_rect(center=(self.width // 2, self.height // 2 - 50))
         screen.blit(text_surface, rect)
-        pygame.display.flip()
 
-        # Pause so players can see the message
-        pygame.time.delay(3000)  # 3 seconds
+        # Display replay options
+        options_text = self.font.render("Play Again? 3 / 5 / 7 or ESC to exit", True, WHITE)
+        rect2 = options_text.get_rect(center=(self.width // 2, self.height // 2 + 50))
+        screen.blit(options_text, rect2)
+        pygame.display.flip()
         return True
+
+    def wait_for_replay_choice(self):
+        """
+        Wait for the user to press 3, 5, 7, or ESC.
+        Returns the new winning_score or None if exiting.
+        """
+        waiting = True
+        while waiting:
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    return None
+                if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_3:
+                        return 3
+                    elif event.key == pygame.K_5:
+                        return 5
+                    elif event.key == pygame.K_7:
+                        return 7
+                    elif event.key == pygame.K_ESCAPE:
+                        return None
+
+    def reset_game(self, winning_score=None):
+        """
+        Reset the ball, scores, and optionally update winning score.
+        """
+        self.ball.reset()
+        self.player_score = 0
+        self.ai_score = 0
+        if winning_score:
+            self.winning_score = winning_score
