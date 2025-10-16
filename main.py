@@ -7,7 +7,7 @@ screen = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption("Ping Pong Game")
 
 clock = pygame.time.Clock()
-engine = GameEngine(WIDTH, HEIGHT)
+engine = GameEngine(WIDTH, HEIGHT, winning_score=5)
 
 running = True
 while running:
@@ -20,6 +20,10 @@ while running:
     engine.handle_input()
     engine.update()
     engine.render(screen)
+
+    # Check for game over
+    if engine.check_winner(screen):
+        running = False  # Exit game after showing message
 
     pygame.display.flip()
 

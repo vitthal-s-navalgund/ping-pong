@@ -5,7 +5,7 @@ from .ball import Ball
 WHITE = (255, 255, 255)
 
 class GameEngine:
-    def __init__(self, width, height):
+    def __init__(self, width, height, winning_score=5):
         self.width = width
         self.height = height
         self.paddle_width = 10
@@ -18,6 +18,7 @@ class GameEngine:
         self.player_score = 0
         self.ai_score = 0
         self.font = pygame.font.SysFont("Arial", 30)
+        self.winning_score = winning_score
 
     def handle_input(self):
         keys = pygame.key.get_pressed()
@@ -27,7 +28,7 @@ class GameEngine:
             self.player.move(10, self.height)
 
     def update(self):
-        # Move ball and check collisions
+        # Move ball and handle collisions
         self.ball.move(self.player, self.ai)
 
         # Scoring
@@ -38,7 +39,7 @@ class GameEngine:
             self.player_score += 1
             self.ball.reset()
 
-        # AI paddle tracking
+        # AI paddle tracks ball
         self.ai.auto_track(self.ball, self.height)
 
     def render(self, screen):
@@ -54,3 +55,27 @@ class GameEngine:
         ai_text = self.font.render(str(self.ai_score), True, WHITE)
         screen.blit(player_text, (self.width//4, 20))
         screen.blit(ai_text, (self.width * 3//4, 20))
+
+    def check_winner(self, screen):
+        """
+        Check if either player reached the winning score.
+        Display a winner message and return True if game should end.
+        """
+        winner_text = ""
+        if self.player_score >= self.winning_score:
+            winner_text = "Player Wins!"
+        elif self.ai_score >= self.winning_score:
+            winner_text = "AI Wins!"
+        else:
+            return False  # No winner yet
+
+        # Display winner
+        screen.fill((0, 0, 0))
+        text_surface = self.font.render(winner_text, True, WHITE)
+        rect = text_surface.get_rect(center=(self.width // 2, self.height // 2))
+        screen.blit(text_surface, rect)
+        pygame.display.flip()
+
+        # Pause so players can see the message
+        pygame.time.delay(3000)  # 3 seconds
+        return True
